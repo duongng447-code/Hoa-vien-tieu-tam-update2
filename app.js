@@ -1,0 +1,604 @@
+// ====== Hoa Viên Online — nâng cấp toàn diện ======
+import { CFG } from './firebase-config.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection, addDoc, deleteDoc, query, where, orderBy, limit, getDocs, serverTimestamp, enableIndexedDbPersistence } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const app = initializeApp(CFG), auth = getAuth(app), db = getFirestore(app);
+try { await enableIndexedDbPersistence(db); } catch (e) {}
+
+const $ = s => document.querySelector(s);
+const h = (t, a = {}, ...c) => { const e = document.createElement(t); for (const k in a) { if (k === 'class') e.className = a[k]; else if (k.startsWith('on')) e[k] = a[k]; else e.setAttribute(k, a[k]); } c.flat().forEach(x => x != null && e.append(x)); return e; };
+let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1800); }
+const UOK = n => /^[a-z0-9_]{3,15}$/i.test(n);
+const emailOf = n => n.toLowerCase() + '@hoavien.app';
+const todayStr = () => new Date().toISOString().slice(0, 10);
+
+/* ---------- Cây trồng (10 loại) ---------- */
+const sv = (b, s) => `<svg viewBox="0 0 64 64" width="${s}" height="${s}">${b}</svg>`;
+const RAW = [
+  { id: 'ca', n: 'Cà rốt', p: 20, s: 30, l: 1, q: 2, c: '#ff8a2b', d: 'Nhanh, dễ trồng. Phù hợp người mới.',
+    a: '<path d="M32 60V44" stroke="#3fae4a" stroke-width="4" stroke-linecap="round"/><ellipse cx="25" cy="44" rx="8" ry="4.5" fill="#5fd068" transform="rotate(-25 25 44)"/><ellipse cx="39" cy="44" rx="8" ry="4.5" fill="#5fd068" transform="rotate(25 39 44)"/><path d="M22 24Q32 16 42 24Q38 46 32 56Q26 46 22 24Z" fill="#ff8a2b"/><path d="M26 30L32 40M38 30L32 40" stroke="#c96a10" stroke-width="1.5"/>' },
+  { id: 'lu', n: 'Lúa mì', p: 60, s: 60, l: 2, q: 3, c: '#e8b830', d: 'Chín vàng óng, bán rất chạy.',
+    a: '<path d="M32 60V34" stroke="#3fae4a" stroke-width="4" stroke-linecap="round"/><g fill="#f2c94c"><ellipse cx="20" cy="30" rx="5" ry="9"/><ellipse cx="32" cy="20" rx="5" ry="9"/><ellipse cx="44" cy="30" rx="5" ry="9"/><ellipse cx="26" cy="38" rx="4" ry="7"/><ellipse cx="38" cy="38" rx="4" ry="7"/></g>' },
+  { id: 'ct', n: 'Cà chua', p: 150, s: 90, l: 3, q: 2, c: '#e8372c', d: 'Đỏ mọng, năng suất ổn định.',
+    a: '<path d="M32 60V36" stroke="#3fae4a" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="36" r="18" fill="#e8372c"/><circle cx="25" cy="29" r="5" fill="#ff6b5e"/><path d="M32 18L38 24M32 18L26 24" stroke="#3fae4a" stroke-width="3"/>' },
+  { id: 'dau', n: 'Dâu tây', p: 350, s: 120, l: 4, q: 3, c: '#ef3b5a', d: 'Ngọt thơm, giá trị cao.',
+    a: '<path d="M32 60V44" stroke="#3fae4a" stroke-width="4" stroke-linecap="round"/><ellipse cx="24" cy="46" rx="9" ry="5" fill="#5fd068" transform="rotate(-25 24 46)"/><ellipse cx="40" cy="46" rx="9" ry="5" fill="#5fd068" transform="rotate(25 40 46)"/><path d="M14 26Q32 14 50 26Q46 50 32 58Q18 50 14 26Z" fill="#ef3b5a"/><g fill="#ffd54a"><circle cx="22" cy="34" r="1.8"/><circle cx="32" cy="38" r="1.8"/><circle cx="42" cy="34" r="1.8"/><circle cx="28" cy="46" r="1.8"/><circle cx="36" cy="46" r="1.8"/></g>' },
+  { id: 'bi', n: 'Bí ngô', p: 800, s: 180, l: 5, q: 1, c: '#ff8a1f', d: 'To lớn, bán được rất nhiều xu.',
+    a: '<ellipse cx="32" cy="44" rx="22" ry="16" fill="#ff8a1f"/><path d="M32 28V44" stroke="#c96a10" stroke-width="2.5"/><path d="M18 44Q32 32 46 44" stroke="#c96a10" stroke-width="2" fill="none"/><path d="M32 28L38 22" stroke="#3fae4a" stroke-width="3" stroke-linecap="round"/>' },
+  { id: 'hd', n: 'Hướng dương', p: 1800, s: 240, l: 6, q: 2, c: '#ffd21f', d: 'Hoa mặt trời rực rỡ.',
+    a: '<path d="M32 60V26" stroke="#3fae4a" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="26" r="9" fill="#6b3f1d"/><g fill="#ffd21f"><ellipse cx="32" cy="11" rx="4.5" ry="8"/><ellipse cx="32" cy="41" rx="4.5" ry="8"/><ellipse cx="17" cy="26" rx="8" ry="4.5"/><ellipse cx="47" cy="26" rx="8" ry="4.5"/><ellipse cx="21" cy="15" rx="4.5" ry="8" transform="rotate(45 21 15)"/><ellipse cx="43" cy="15" rx="4.5" ry="8" transform="rotate(-45 43 15)"/><ellipse cx="21" cy="37" rx="4.5" ry="8" transform="rotate(-45 21 37)"/><ellipse cx="43" cy="37" rx="4.5" ry="8" transform="rotate(45 43 37)"/></g>' },
+  { id: 'nh', n: 'Nho', p: 3000, s: 300, l: 8, q: 4, c: '#8b3a9e', r: 1, d: 'Hiếm · sai quả · lợi nhuận cao.',
+    a: '<path d="M32 60V28" stroke="#5a8a35" stroke-width="3.5" stroke-linecap="round"/><path d="M32 28Q22 22 20 14" stroke="#5a8a35" stroke-width="3" fill="none" stroke-linecap="round"/><g fill="#8b3a9e"><circle cx="32" cy="36" r="5"/><circle cx="26" cy="40" r="5"/><circle cx="38" cy="40" r="5"/><circle cx="32" cy="46" r="5"/><circle cx="26" cy="50" r="4.5"/><circle cx="38" cy="50" r="4.5"/><circle cx="32" cy="54" r="4"/></g>' },
+  { id: 'dh', n: 'Dưa hấu', p: 5000, s: 360, l: 10, q: 1, c: '#3a8a35', r: 1, d: 'Hiếm · siêu lợi nhuận.',
+    a: '<ellipse cx="32" cy="42" rx="22" ry="17" fill="#3a8a35"/><path d="M13 42Q32 27 51 42" stroke="#2a6a25" stroke-width="2.5" fill="none"/><path d="M17 50Q32 38 47 50" stroke="#2a6a25" stroke-width="2.5" fill="none"/><path d="M32 25L38 19" stroke="#3fae4a" stroke-width="3" stroke-linecap="round"/>' },
+  { id: 'hh', n: 'Hoa hồng', p: 8000, s: 420, l: 12, q: 3, c: '#d13058', r: 1, d: 'Hiếm · quý phái · thu nhập cao.',
+    a: '<path d="M32 60V26" stroke="#3fae4a" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="24" cy="42" rx="8" ry="4" fill="#5fd068" transform="rotate(-25 24 42)"/><ellipse cx="40" cy="42" rx="8" ry="4" fill="#5fd068" transform="rotate(25 40 42)"/><circle cx="32" cy="20" r="13" fill="#d13058"/><circle cx="32" cy="20" r="9" fill="#e84a72"/><circle cx="32" cy="20" r="5" fill="#f47a98"/>' },
+  { id: 'sen', n: 'Sen', p: 15000, s: 600, l: 15, q: 1, c: '#f59ac0', r: 1, d: 'Huyền thoại · cực phẩm.',
+    a: '<ellipse cx="32" cy="54" rx="18" ry="4.5" fill="#4a9a5f"/><path d="M32 46Q23 36 27 30Q32 32 32 42Z" fill="#f59ac0"/><path d="M32 46Q41 36 37 30Q32 32 32 42Z" fill="#f59ac0"/><path d="M32 46Q32 30 32 24Q36 32 32 46Z" fill="#ffb8d4"/><circle cx="32" cy="34" r="3" fill="#ffd54a"/>' },
+];
+const CR = RAW.map(c => ({ ...c, v: Math.round(c.p * 1.5), sv: Math.round(c.p * 1.5 / c.q), x: Math.ceil(c.p / 4) }));
+const by = id => CR.find(c => c.id === id);
+
+const NEWPL = n => Array.from({ length: n }, () => null);
+const lvl = xp => Math.floor(Math.sqrt(xp / 40)) + 1;
+const dur = p => by(p.k).s * 1000 * (p.w ? .75 : 1);
+const left = p => p.t + dur(p) - Date.now();
+const fmt = ms => { const s = Math.ceil(ms / 1000); return s >= 3600 ? Math.floor(s / 3600) + 'g ' + Math.floor(s % 3600 / 60) + 'p' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+/* ---------- Trạng thái ---------- */
+let me = null, G = null, unsubMe = null, unsubFriends = {}, friendsDocs = {}, lastLv = 0;
+const DEF = () => ({ username: '', c: 50, xp: 0, n: 6, sel: 'ca', seeds: { ca: 5 }, pl: NEWPL(6), harv: 0, mus: 1, friends: [], tut: 0, inv: {}, fert: 0, mis: null, ach: {}, lastDay: '', items: { can: 0 }, totals: { harv: 0, earn: 0, plant: 0, sold: 0, water: 0 } });
+const newGarden = () => ({ ...DEF(), lastActive: serverTimestamp(), createdAt: serverTimestamp() });
+
+let saveTimer = null;
+function queueSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    if (!me) return;
+    const patch = { c: G.c, xp: G.xp, n: G.n, sel: G.sel, seeds: G.seeds, pl: G.pl, harv: G.harv, mus: G.mus, inv: G.inv, fert: G.fert, mis: G.mis, ach: G.ach, lastDay: G.lastDay, items: G.items, totals: G.totals, lastActive: serverTimestamp() };
+    updateDoc(doc(db, 'users', me.uid), patch).catch(() => {});
+  }, 900);
+}
+function addCoins(n) { G.c += n; G.totals.earn = (G.totals.earn || 0) + n; }
+
+/* ---------- Âm thanh ---------- */
+let AC, mg, started = false; const fq = m => 440 * 2 ** ((m - 69) / 12);
+function tn(ty, m, t, d, v, dst) { const o = AC.createOscillator(), g = AC.createGain(); o.type = ty; o.frequency.value = fq(m); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .015); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g); g.connect(dst || AC.destination); o.start(t); o.stop(t + d + .05); }
+function sfx(k) { if (!AC || AC.state !== 'running' || !G || !G.mus) return; const T = AC.currentTime;
+ const q = { plant: [[52, 0, .14]], water: [[84, 0, .09], [88, .08, .09]], coin: [[84, 0, .1], [91, .09, .1], [96, .18, .18]], err: [[45, 0, .18]], buy: [[76, 0, .08], [83, .07, .12]], sell: [[88, 0, .08], [95, .08, .15]], levelup: [[72, 0, .15], [76, .12, .15], [79, .24, .15], [84, .36, .3]], mis: [[88, 0, .1], [92, .1, .12], [96, .2, .2]] }[k] || [];
+ q.forEach(a => tn('triangle', a[0], T + a[1], a[2] + .1, .22)); }
+function ico() { $('#mu').textContent = G && G.mus && AC && AC.state === 'running' ? '🔊' : '🔇'; }
+function buildMusic() {
+  const bpm = 100 + (Math.random() * 12 | 0), b = 60 / bpm, T = AC.currentTime;
+  const CH = [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], BS = [48, 55, 57, 53], SC = [0, 2, 4, 7, 9];
+  mg = AC.createGain(); mg.gain.setValueAtTime(0, T); mg.gain.linearRampToValueAtTime(.5, T + 2);
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
+  mg.connect(lp); lp.connect(AC.destination);
+  let k = 2, n = 0, next = T + .3;
+  function bar(t, i) { const c = CH[i]; tn('sine', BS[i], t, 1.4 * b, .2, mg); tn('sine', BS[i], t + 2 * b, 1.4 * b, .16, mg);
+    for (let j = 0; j < 8; j++) if (Math.random() < .72) { k = Math.max(0, Math.min(4, k + [-2, -1, 0, 1, 2][Math.random() * 5 | 0])); tn('sine', 72 + SC[k], t + j * b / 2, .55 * b, .13, mg); } }
+  setInterval(() => { while (next < AC.currentTime + 2) { bar(next, n % 4); next += 4 * b; n++; } }, 250);
+}
+function music() { if (!G || !G.mus) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } AC.resume().then(() => { if (!started && AC.state === 'running') { started = true; buildMusic(); } ico(); }).catch(() => {}); }
+$('#mu').onclick = () => { G.mus = G.mus ? 0 : 1; queueSave(); if (G.mus) music(); else if (AC) AC.suspend().then(ico); ico(); };
+['pointerdown', 'touchend'].forEach(e => addEventListener(e, () => { if (G && G.mus && (!AC || AC.state !== 'running')) music(); }, { passive: true }));
+
+/* ---------- Môi trường (ngày/đêm) ---------- */
+function updateSky() {
+  const hh = new Date().getHours(), orb = $('#orb'), sky = $('#sky'), wtt = $('#wtt');
+  let bg, o, ic;
+  if (hh >= 5 && hh < 8) { bg = 'linear-gradient(#f4a460,#ffd5b0)'; o = '🌅'; ic = '🌅 Bình minh'; }
+  else if (hh >= 8 && hh < 17) { bg = 'linear-gradient(#7ec8e3,#c4ecff)'; o = '☀️'; ic = '☀️ Nắng'; }
+  else if (hh >= 17 && hh < 19) { bg = 'linear-gradient(#e8a060,#ffd0a0)'; o = '🌇'; ic = '🌇 Hoàng hôn'; }
+  else { bg = 'linear-gradient(#1a2340,#2a3a5c)'; o = '🌙'; ic = '🌙 Đêm'; }
+  sky.style.background = bg; orb.textContent = o; wtt.textContent = ic;
+  const dayP = hh >= 6 && hh < 18 ? (hh - 6) / 12 : ((hh + 6) % 24) / 12;
+  orb.style.left = (8 + dayP * 78) + '%';
+  orb.style.top = (8 + Math.sin(dayP * Math.PI) * 18) + '%';
+}
+
+/* ---------- Giai đoạn hình ảnh cây ---------- */
+function stageSVG(c, prog) {
+  if (prog >= 1) return c.a;
+  if (prog < 0.2) return `<ellipse cx="32" cy="56" rx="4" ry="2.5" fill="${c.c}" opacity=".6"/><ellipse cx="32" cy="55" rx="2" ry="1.5" fill="#6b4423"/>`;
+  const hh = prog < 0.5 ? 10 : prog < 0.8 ? 18 : 24;
+  const y0 = 60, y1 = 60 - hh;
+  let s = `<path d="M32 ${y0}V${y1}" stroke="#3fae4a" stroke-width="3.5" stroke-linecap="round"/>`;
+  const lr = 3 + hh * 0.12;
+  if (prog >= 0.3) s += `<ellipse cx="${32 - hh * 0.35}" cy="${y1 + hh * 0.4}" rx="${lr}" ry="${lr * 0.6}" fill="#5fd068" transform="rotate(-25 32 ${y1 + hh * 0.4})"/>`;
+  if (prog >= 0.3) s += `<ellipse cx="${32 + hh * 0.35}" cy="${y1 + hh * 0.4}" rx="${lr}" ry="${lr * 0.6}" fill="#5fd068" transform="rotate(25 32 ${y1 + hh * 0.4})"/>`;
+  if (prog >= 0.6) s += `<ellipse cx="${32 - hh * 0.3}" cy="${y1 + hh * 0.7}" rx="${lr}" ry="${lr * 0.6}" fill="#4cc455" transform="rotate(-20 32 ${y1 + hh * 0.7})"/>`;
+  if (prog >= 0.6) s += `<ellipse cx="${32 + hh * 0.3}" cy="${y1 + hh * 0.7}" rx="${lr}" ry="${lr * 0.6}" fill="#4cc455" transform="rotate(20 32 ${y1 + hh * 0.7})"/>`;
+  if (prog >= 0.85) s += `<circle cx="32" cy="${y1}" r="5" fill="${c.c}" opacity=".85"/>`;
+  return s;
+}
+
+/* ---------- Nhiệm vụ hằng ngày ---------- */
+const MIS_DAILY = [
+  { id: 'dh', n: 'Thu hoạch', t: 'harvest', lo: 5, hi: 15 },
+  { id: 'dp', n: 'Trồng cây', t: 'plant', lo: 5, hi: 15 },
+  { id: 'dw', n: 'Tưới nước', t: 'water', lo: 3, hi: 10 },
+  { id: 'ds', n: 'Bán nông sản', t: 'sold', lo: 5, hi: 15 },
+  { id: 'db', n: 'Mua hạt giống', t: 'bought', lo: 3, hi: 10 },
+];
+function makeDaily() {
+  const pool = [...MIS_DAILY].sort(() => Math.random() - .5).slice(0, 3);
+  return { date: todayStr(), list: pool.map(m => { const c = m.lo + Math.floor(Math.random() * (m.hi - m.lo + 1)); return { id: m.id, type: m.t, tg: c, pg: 0, done: 0, claimed: 0, rc: c * 12, rx: c * 3, label: m.n + ' ' + c + ' lần' }; }) };
+}
+function ensureMis() { const td = todayStr(); if (!G.mis || G.mis.date !== td) { G.mis = makeDaily(); G.lastDay = td; queueSave(); } }
+function prog(type, n = 1) {
+  ensureMis();
+  G.mis.list.forEach(m => { if (m.type === type && !m.done) { m.pg = Math.min(m.tg, m.pg + n); if (m.pg >= m.tg) { m.done = 1; sfx('mis'); toast('✅ Hoàn thành: ' + m.label); } } });
+  if (G.totals[type] != null) G.totals[type] += n;
+  queueSave();
+}
+
+/* ---------- Thành tựu ---------- */
+const ACH = [
+  { id: 'a1', n: 'Thu hoạch đầu tiên', d: 'Thu hoạch 1 cây', type: 'harv', tg: 1, rc: 50, rx: 10 },
+  { id: 'a2', n: 'Nông dân tập sự', d: 'Thu hoạch 20 cây', type: 'harv', tg: 20, rc: 200, rx: 50 },
+  { id: 'a3', n: 'Nông dân chuyên nghiệp', d: 'Thu hoạch 100 cây', type: 'harv', tg: 100, rc: 1000, rx: 200 },
+  { id: 'a4', n: 'Triệu phú', d: 'Kiếm 10.000 xu', type: 'earn', tg: 10000, rc: 500, rx: 100 },
+  { id: 'a5', n: 'Thương nhân', d: 'Bán 50 nông sản', type: 'sold', tg: 50, rc: 300, rx: 60 },
+  { id: 'a6', n: 'Level 5', d: 'Đạt Level 5', type: 'level', tg: 5, rc: 200, rx: 0 },
+  { id: 'a7', n: 'Level 10', d: 'Đạt Level 10', type: 'level', tg: 10, rc: 500, rx: 0 },
+];
+function achProg(a) { return a.type === 'level' ? lvl(G.xp) : (G.totals[a.type] || 0); }
+
+/* ---------- Xác nhận 2 bước ---------- */
+let confirmTimer = null, confirmBtn = null;
+function askConfirm(btn, fn) {
+  if (confirmBtn === btn && btn.dataset.cf === '1') { clearTimeout(confirmTimer); confirmBtn = null; btn.dataset.cf = ''; btn.textContent = btn.dataset.orig || btn.textContent; fn(); return; }
+  if (confirmBtn) { confirmBtn.dataset.cf = ''; confirmBtn.textContent = confirmBtn.dataset.orig || confirmBtn.textContent; }
+  confirmBtn = btn; btn.dataset.cf = '1'; btn.dataset.orig = btn.textContent;
+  btn.textContent = '✓ ?';
+  confirmTimer = setTimeout(() => { if (btn.dataset.cf === '1') { btn.dataset.cf = ''; btn.textContent = btn.dataset.orig; } }, 2500);
+}
+
+/* ---------- Chạm vào ô đất ---------- */
+function tap(i) {
+  const p = G.pl[i];
+  if (p === null || p === undefined) {
+    const c = by(G.sel);
+    if (lvl(G.xp) < c.l) { sfx('err'); return toast('Cần Level ' + c.l); }
+    if (!(G.seeds[c.id] > 0)) { sfx('err'); return toast('Hết hạt ' + c.n + ' → Cửa hàng'); }
+    G.seeds[c.id]--; G.pl[i] = { k: c.id, t: Date.now(), w: 0 };
+    sfx('plant'); prog('plant', 1); moveChar(i);
+  } else if (left(p) <= 0) {
+    const c = by(p.k);
+    G.inv[c.id] = (G.inv[c.id] || 0) + c.q;
+    G.xp += c.x; G.harv = (G.harv || 0) + 1;
+    G.pl[i] = null; sfx('coin');
+    toast(`+${c.q} ${c.n} · +${c.x} XP`);
+    prog('harvest', 1); moveChar(i);
+  } else if (!p.w) {
+    p.w = 1; sfx('water'); toast('Đã tưới nước 💧'); prog('water', 1); moveChar(i);
+  } else if (G.fert > 0) {
+    G.fert--; p.t -= Math.max(2000, left(p) * 0.35);
+    sfx('buy'); toast('Đã bón phân 🧪 (nhanh hơn)'); moveChar(i);
+  } else { toast('Còn ' + fmt(left(p)) + ' nữa'); }
+  queueSave(); draw();
+}
+
+function moveChar(i) {
+  const grid = $('#grid'), ch = $('#char');
+  const plot = grid.children[i]; if (!plot || !ch) return;
+  const pr = plot.getBoundingClientRect(), gr = grid.parentElement.getBoundingClientRect();
+  ch.style.left = (pr.left - gr.left + pr.width / 2 - 15) + 'px';
+}
+
+/* ---------- Vẽ giao diện ---------- */
+function draw() {
+  if (!G) return;
+  ensureMis();
+  const L = lvl(G.xp), a = 40 * (L - 1) * (L - 1), b = 40 * L * L;
+  $('#c').textContent = G.c.toLocaleString('vi-VN');
+  $('#lv').textContent = L;
+  $('#xp').style.width = Math.min(100, Math.max(0, (G.xp - a) / (b - a) * 100)) + '%';
+  $('#fc').textContent = G.fert;
+  $('#ic').textContent = Object.values(G.inv || {}).reduce((s, v) => s + v, 0);
+
+  const g = $('#grid'); g.replaceChildren();
+  G.pl.forEach((p, i) => {
+    const d = document.createElement('button');
+    d.className = 'plot';
+    if (!p) d.innerHTML = '<span class="pl">＋</span>';
+    else { const c = by(p.k), r = left(p), fr = Math.max(0, Math.min(1, 1 - r / dur(p)));
+      d.innerHTML = sv(stageSVG(c, fr), 56) + `<i><b style="width:${fr * 100}%"></b></i><small>${r <= 0 ? 'Thu hoạch!' : fmt(r)}</small>`;
+      if (r <= 0) d.classList.add('rdy'); }
+    d.onclick = () => tap(i); g.append(d);
+  });
+
+  const s = $('#seeds'); s.replaceChildren();
+  CR.forEach(c => {
+    const e = document.createElement('button'), lock = L < c.l;
+    e.className = 'seed' + (G.sel === c.id ? ' on' : '') + (lock ? ' lk' : '');
+    e.innerHTML = `<div class="pk" style="--c:${c.c}">${sv(c.a, 34)}</div><small>${lock ? '🔒 Lv' + c.l : '×' + (G.seeds[c.id] || 0)}</small>`;
+    e.onclick = () => { G.sel = c.id; queueSave(); draw(); };
+    s.append(e);
+  });
+
+  const cost = 300 * Math.pow(2, G.n - 6);
+  $('#buy').textContent = G.n >= 12 ? 'Đã mở hết ô đất' : '＋ Ô đất · ' + cost + ' xu';
+  $('#who').textContent = G.username;
+}
+
+/* ---------- Mua ô đất ---------- */
+$('#buy').onclick = () => {
+  if (G.n >= 12) return toast('Đã mở hết ô đất');
+  const cost = 300 * Math.pow(2, G.n - 6), reqLv = G.n - 3;
+  if (lvl(G.xp) < reqLv) { sfx('err'); return toast('Cần Level ' + reqLv + ' để mở ô này'); }
+  if (G.c < cost) { sfx('err'); return toast('Không đủ xu'); }
+  G.c -= cost; G.n++; G.pl.push(null); sfx('coin'); queueSave(); draw(); toast('Đã mở ô đất mới!');
+};
+
+/* ---------- Modal ---------- */
+let modalUnsubs = [];
+function closeM() { modalUnsubs.forEach(u => u && u()); modalUnsubs = []; $('#m').hidden = true; }
+function openM(html, unsub) {
+  modalUnsubs.forEach(u => u && u()); modalUnsubs = unsub ? [unsub] : [];
+  $('#m').innerHTML = '<div class="box">' + html + '</div>';
+  $('#m').hidden = false;
+}
+$('#m').addEventListener('click', e => { if (e.target.id === 'm' || e.target.dataset.x !== undefined) closeM(); });
+
+/* ---------- Cửa hàng ---------- */
+let shopTab = 'seed';
+function shopHTML() {
+  const L = lvl(G.xp); let body = '';
+  if (shopTab === 'seed') {
+    body = CR.map(c => {
+      const lock = L < c.l;
+      return `<div class="it"><div class="ico">${sv(c.a, 34)}</div>
+        <div class="inf"><b>${c.n}${c.r ? '<span class="tag r">Hiếm</span>' : ''}</b>
+        <small>Mua ${c.p} · Bán ${c.sv}/quả · ${c.q} quả/lần · ${fmt(c.s * 1000)}${lock ? ' · 🔒 Lv' + c.l : ''}</small>
+        <small style="opacity:.6">${c.d}</small></div>
+        ${lock ? '' : `<button data-buy="${c.id}:1">×1</button><button data-buy="${c.id}:5">×5</button>`}</div>`;
+    }).join('');
+  } else {
+    body = `
+      <div class="it"><div class="ico">🧪</div><div class="inf"><b>Phân bón</b><small>Bón để tăng 35% tốc độ cây đang lớn · 120 xu</small></div><button data-buyi="fert:1">×1</button><button data-buyi="fert:5">×5</button></div>
+      <div class="it"><div class="ico">💧</div><div class="inf"><b>Bình tưới xịn</b><small>Hiện có ${G.items.can || 0}</small></div><span class="pill">Sẵn sàng</span></div>`;
+  }
+  return `<button class="cl" data-x>✕</button><h3>🛒 Cửa hàng</h3>
+    <div class="tabs"><button class="btn ${shopTab === 'seed' ? '' : 'g'}" data-tab="seed">🌱 Hạt giống</button><button class="btn ${shopTab === 'item' ? '' : 'g'}" data-tab="item">🧪 Vật phẩm</button></div>
+    ${body}<p class="fine">Chạm lần 1 chọn, chạm lần 2 xác nhận. Bán nông sản tại Kho 📦.</p>`;
+}
+function openShop() { openM(shopHTML()); bindShop(); }
+function bindShop() {
+  $('#m').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { shopTab = b.dataset.tab; openShop(); });
+  $('#m').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
+    const [id, q] = b.dataset.buy.split(':'), c = by(id), n = +q;
+    askConfirm(b, () => {
+      if (G.c < c.p * n) { sfx('err'); return toast('Không đủ xu'); }
+      G.c -= c.p * n; G.seeds[id] = (G.seeds[id] || 0) + n;
+      sfx('buy'); prog('bought', n); queueSave(); draw(); toast('Đã mua ' + n + ' hạt ' + c.n); closeM();
+    });
+  });
+  $('#m').querySelectorAll('[data-buyi]').forEach(b => b.onclick = () => {
+    const [id, q] = b.dataset.buyi.split(':'), n = +q, price = 120;
+    askConfirm(b, () => {
+      if (G.c < price * n) { sfx('err'); return toast('Không đủ xu'); }
+      G.c -= price * n; if (id === 'fert') G.fert += n;
+      sfx('buy'); queueSave(); draw(); toast('Đã mua ' + n + ' phân bón'); closeM();
+    });
+  });
+}
+
+/* ---------- Kho (bán nông sản) ---------- */
+function openWarehouse() {
+  const items = CR.filter(c => (G.inv[c.id] || 0) > 0);
+  const total = items.reduce((s, c) => s + G.inv[c.id] * c.sv, 0);
+  const body = items.length ? items.map(c => { const q = G.inv[c.id];
+    return `<div class="it"><div class="ico">${sv(c.a, 34)}</div><div class="inf"><b>${c.n} × ${q}</b><small>Giá bán ${c.sv} xu/quả · tổng ${(q * c.sv).toLocaleString('vi-VN')} xu</small></div><button data-sell="${c.id}:1">Bán 1</button><button data-sell="${c.id}:${q}">Bán hết</button></div>`;
+  }).join('') : '<p class="fine" style="text-align:center;padding:20px 0">Kho trống. Hãy thu hoạch cây trồng!</p>';
+  openM(`<button class="cl" data-x>✕</button><h3>📦 Kho nông sản</h3>${body}${items.length ? `<button class="btn" id="sellall" style="width:100%;margin-top:10px">💰 Bán tất cả (${total.toLocaleString('vi-VN')} xu)</button>` : ''}<p class="fine">Nông sản thu hoạch vào kho. Bán để nhận xu.</p>`);
+  $('#m').querySelectorAll('[data-sell]').forEach(b => b.onclick = () => {
+    const [id, q] = b.dataset.sell.split(':'), c = by(id), n = Math.min(+q, G.inv[id] || 0);
+    if (n <= 0) return;
+    G.inv[id] -= n; if (G.inv[id] <= 0) delete G.inv[id];
+    addCoins(n * c.sv); sfx('sell'); prog('sold', n);
+    queueSave(); draw(); openWarehouse();
+    toast('Bán ' + n + ' ' + c.n + ' → +' + (n * c.sv).toLocaleString('vi-VN') + ' xu');
+  });
+  const sa = $('#sellall'); if (sa) sa.onclick = () => {
+    let sum = 0, cnt = 0;
+    items.forEach(c => { const q = G.inv[c.id]; sum += q * c.sv; cnt += q; G.inv[c.id] = 0; });
+    G.inv = {}; addCoins(sum); sfx('sell'); prog('sold', cnt);
+    queueSave(); draw(); openWarehouse();
+    toast('Bán tất cả → +' + sum.toLocaleString('vi-VN') + ' xu');
+  };
+}
+
+/* ---------- Nhiệm vụ & Thành tựu ---------- */
+function openMissions() {
+  ensureMis();
+  const md = G.mis.list.map(m => {
+    const pg = m.done ? m.tg : m.pg, pct = pg / m.tg * 100;
+    return `<div class="it"><div class="inf"><b>${m.label}</b><small>Thưởng: ${m.rc} xu · ${m.rx} XP</small>
+      <div class="bar"><b style="width:${pct}%"></b></div></div>
+      ${m.claimed ? '<span class="pill">Đã nhận</span>' : m.done ? `<button data-mclaim="${m.id}">Nhận</button>` : `<span class="pill">${pg}/${m.tg}</span>`}</div>`;
+  }).join('');
+  const ad = ACH.map(a => {
+    const got = G.ach[a.id], cur = Math.min(a.tg, achProg(a)), done = cur >= a.tg, pct = cur / a.tg * 100;
+    return `<div class="it${got ? ' claimed' : ''}"><div class="inf"><b>${a.n}</b><small>${a.d} · Thưởng ${a.rc} xu${a.rx ? ' + ' + a.rx + ' XP' : ''}</small>
+      <div class="bar"><b style="width:${pct}%"></b></div></div>
+      ${got ? '<span class="pill">✓</span>' : done ? `<button data-aclaim="${a.id}">Nhận</button>` : `<span class="pill">${cur}/${a.tg}</span>`}</div>`;
+  }).join('');
+  openM(`<button class="cl" data-x>✕</button><h3>📋 Nhiệm vụ hằng ngày</h3>${md}<h3 style="margin-top:16px">🏅 Thành tựu</h3>${ad}`);
+  $('#m').querySelectorAll('[data-mclaim]').forEach(b => b.onclick = () => {
+    const m = G.mis.list.find(x => x.id === b.dataset.mclaim);
+    if (!m || m.claimed || !m.done) return;
+    m.claimed = 1; addCoins(m.rc); G.xp += m.rx;
+    sfx('coin'); queueSave(); draw(); openMissions(); toast('Nhận thưởng nhiệm vụ!');
+  });
+  $('#m').querySelectorAll('[data-aclaim]').forEach(b => b.onclick = () => {
+    const a = ACH.find(x => x.id === b.dataset.aclaim);
+    if (!a || G.ach[a.id]) return;
+    if (achProg(a) < a.tg) return;
+    G.ach[a.id] = 1; addCoins(a.rc); G.xp += a.rx;
+    sfx('coin'); queueSave(); draw(); openMissions(); toast('Nhận thưởng thành tựu!');
+  });
+}
+
+/* ---------- Bạn bè & Chat ---------- */
+$('#addf').onclick = () => openFriends();
+function watchFriend(uid) { if (unsubFriends[uid]) return; unsubFriends[uid] = onSnapshot(doc(db, 'users', uid), s => { friendsDocs[uid] = s.data(); }); }
+function stopFriend(uid) { if (unsubFriends[uid]) { unsubFriends[uid](); delete unsubFriends[uid]; delete friendsDocs[uid]; } }
+function openFriends() {
+  const body = (G.friends || []).length
+    ? (G.friends || []).map(uid => {
+        watchFriend(uid); const f = friendsDocs[uid]; if (!f) return '';
+        const on = f.lastActive && Date.now() - f.lastActive.toMillis() < 120000;
+        return `<div class="it"><span style="width:9px;height:9px;border-radius:50%;background:${on ? '#4caf50' : '#666'};flex:none;box-shadow:${on ? '0 0 6px #4caf50' : 'none'}"></span>
+          <div class="inf"><b>${f.username}</b><small>Lv ${lvl(f.xp)} · ${f.c.toLocaleString('vi-VN')} xu</small></div>
+          <button data-visit="${uid}">Xem</button></div>`;
+      }).join('')
+    : '<p class="fine" style="text-align:center;padding:10px 0">Chưa có bạn bè. Thêm bằng tên tài khoản bên dưới.</p>';
+  openM(`<button class="cl" data-x>✕</button><h3>👥 Bạn bè</h3>
+    <p style="font-size:13px;opacity:.8">Tên tài khoản của bạn: <b>${G.username}</b></p>
+    ${body}
+    <h3 style="margin-top:14px">➕ Thêm bạn</h3>
+    <input id="fn" placeholder="Tên tài khoản bạn bè" maxlength="15">
+    <button class="btn" id="fg2" style="width:100%">Gửi lời mời</button>
+    <p class="fine" id="fe"></p>`);
+  $('#fg2').onclick = async () => {
+    const n = $('#fn').value.trim(), e = $('#fe'); e.textContent = '';
+    if (!UOK(n)) return e.textContent = 'Tên 3–15 ký tự: chữ, số, dấu _.';
+    if (n.toLowerCase() === G.username.toLowerCase()) return e.textContent = 'Không thể kết bạn với chính mình.';
+    const u = await findUser(n);
+    if (!u) return e.textContent = 'Không tìm thấy người chơi này.';
+    if ((G.friends || []).includes(u.uid)) return e.textContent = 'Hai bạn đã là bạn bè.';
+    await setDoc(doc(db, 'users', u.uid, 'requests', me.uid), { fromUsername: G.username, ts: serverTimestamp() });
+    toast('Đã gửi lời mời kết bạn'); $('#fe').textContent = '✔ Đã gửi!'; $('#fn').value = '';
+  };
+  $('#m').querySelectorAll('[data-visit]').forEach(b => b.onclick = () => viewFriend(b.dataset.visit, friendsDocs[b.dataset.visit]));
+}
+async function findUser(name) {
+  const q = query(collection(db, 'users'), where('username', '==', name), limit(1));
+  const r = await getDocs(q);
+  return r.empty ? null : { uid: r.docs[0].id, ...r.docs[0].data() };
+}
+function viewFriend(uid, f) {
+  const unsub = onSnapshot(doc(db, 'users', uid), s => {
+    const d = s.data(); if (!d) return;
+    const g = $('#fg'); if (!g) return;
+    g.replaceChildren(...d.pl.map(p => {
+      const c = document.createElement('div'); c.className = 'fplot';
+      if (!p) c.innerHTML = '🟫';
+      else { const cr = by(p.k), r = left(p), fr = Math.max(0, Math.min(1, 1 - r / dur(p))); c.innerHTML = sv(stageSVG(cr, fr), 44); }
+      return c;
+    }));
+  });
+  openM(`<button class="cl" data-x>✕</button><h3>🌱 Vườn của ${f.username}</h3>
+    <p style="font-size:13px">Lv ${lvl(f.xp)} · ${f.c.toLocaleString('vi-VN')} xu · Đã thu hoạch ${f.harv || 0}</p>
+    <div id="fg" class="fgrid"></div>
+    <button class="btn" id="gift" style="width:100%;margin-top:10px">🎁 Tặng 50 xu</button>
+    <p class="fine">Cập nhật trực tiếp, không cần tải lại.</p>`, unsub);
+  $('#gift').onclick = async () => {
+    if (G.c < 50) { sfx('err'); return toast('Không đủ xu'); }
+    G.c -= 50; queueSave(); draw();
+    await addDoc(collection(db, 'users', uid, 'inbox'), { type: 'gift', amount: 50, from: G.username, ts: serverTimestamp() });
+    sfx('coin'); toast('Đã tặng 50 xu cho ' + f.username);
+  };
+}
+function watchRequests() {
+  return onSnapshot(collection(db, 'users', me.uid, 'requests'), snap => {
+    const n = snap.size; $('#req').hidden = n === 0; $('#req').textContent = n;
+    if (!n) return;
+    if ($('#m').hidden) {
+      const html = snap.docs.map(d => `<div class="it"><div class="inf"><b>${d.data().fromUsername}</b><small>Muốn kết bạn với bạn</small></div><button data-acc="${d.id}">Đồng ý</button></div>`).join('');
+      openM(`<button class="cl" data-x>✕</button><h3>📨 Lời mời kết bạn</h3>${html}`);
+      $('#m').querySelectorAll('[data-acc]').forEach(b => b.onclick = async () => {
+        const id = b.dataset.acc;
+        G.friends = [...new Set([...(G.friends || []), id])];
+        await updateDoc(doc(db, 'users', me.uid), { friends: G.friends });
+        await setDoc(doc(db, 'users', id, 'accepted', me.uid), { username: G.username, ts: serverTimestamp() });
+        await deleteDoc(doc(db, 'users', me.uid, 'requests', id));
+        toast('Đã trở thành bạn bè'); draw(); closeM();
+      });
+    }
+  });
+}
+function watchAccepted() {
+  return onSnapshot(collection(db, 'users', me.uid, 'accepted'), snap => {
+    snap.docChanges().forEach(async ch => {
+      if (ch.type === 'added') {
+        const id = ch.doc.id;
+        G.friends = [...new Set([...(G.friends || []), id])];
+        await updateDoc(doc(db, 'users', me.uid), { friends: G.friends });
+        await deleteDoc(ch.doc.ref);
+        draw(); toast('🤝 ' + ch.doc.data().username + ' đã chấp nhận kết bạn');
+      }
+    });
+  });
+}
+function watchInbox() {
+  return onSnapshot(collection(db, 'users', me.uid, 'inbox'), snap => {
+    snap.docChanges().forEach(async ch => {
+      if (ch.type === 'added') {
+        const d = ch.doc.data();
+        if (d.type === 'gift') { addCoins(d.amount); queueSave(); draw(); toast('🎁 ' + d.from + ' đã tặng bạn ' + d.amount + ' xu'); }
+        await deleteDoc(ch.doc.ref);
+      }
+    });
+  });
+}
+
+/* ---------- Bảng xếp hạng ---------- */
+$('#rank').onclick = async () => {
+  const snap = await getDocs(query(collection(db, 'users'), orderBy('xp', 'desc'), limit(20)));
+  openM(`<button class="cl" data-x>✕</button><h3>🏆 Bảng xếp hạng</h3>` +
+    snap.docs.map((d, i) => { const u = d.data(); return `<div class="it"><b style="width:26px;text-align:center">${i + 1}</b><div class="inf"><b>${u.username}</b><small>Lv ${lvl(u.xp)} · ${u.c.toLocaleString('vi-VN')} xu</small></div></div>`; }).join(''));
+};
+
+/* ---------- Chat toàn cục ---------- */
+let unsubChat = null;
+$('#chatb').onclick = () => openChat();
+function openChat() {
+  openM(`<button class="cl" data-x>✕</button><h3>💬 Chat toàn cục</h3>
+    <div id="chatlog"></div>
+    <div class="chatrow"><input id="cmsg" maxlength="180" placeholder="Nhập tin nhắn..." autocomplete="off"><button class="btn" id="csend">Gửi</button></div>
+    <div class="emoji-row"><button>👋</button><button>😀</button><button>🌱</button><button>🌻</button><button>🎁</button><button>🔥</button><button>❤️</button><button>😂</button></div>
+    <p class="fine">Chat chung mọi người chơi. Hãy giữ lịch sự nhé!</p>`);
+  const log = $('#chatlog');
+  const q = query(collection(db, 'chat'), orderBy('ts', 'desc'), limit(60));
+  unsubChat = onSnapshot(q, snap => {
+    const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() })).reverse();
+    log.innerHTML = msgs.length ? msgs.map(m => {
+      const isMe = m.uid === me.uid;
+      const t = m.ts && m.ts.toDate ? m.ts.toDate().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '...';
+      return `<div class="chatline${isMe ? ' me' : ''}"><b>${m.username}</b> <small>${t}</small><br>${esc(m.msg)}</div>`;
+    }).join('') : '<p class="fine" style="text-align:center;padding:10px 0">Chưa có tin nhắn nào. Hãy là người đầu tiên!</p>';
+    log.scrollTop = log.scrollHeight;
+  });
+  modalUnsubs.push(() => { if (unsubChat) { unsubChat(); unsubChat = null; } });
+  let lastSend = 0;
+  const send = async () => {
+    const inp = $('#cmsg'), txt = inp.value.trim();
+    if (!txt) return;
+    if (Date.now() - lastSend < 1500) { toast('Chờ chút rồi gửi tiếp nhé'); return; }
+    lastSend = Date.now(); inp.value = '';
+    await addDoc(collection(db, 'chat'), { uid: me.uid, username: G.username, msg: txt, ts: serverTimestamp() });
+  };
+  $('#csend').onclick = send;
+  $('#cmsg').onkeydown = e => { if (e.key === 'Enter') send(); };
+  document.querySelectorAll('.emoji-row button').forEach(b => b.onclick = () => { $('#cmsg').value += b.textContent; });
+}
+function esc(s) { return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+/* ---------- Cài đặt tài khoản ---------- */
+$('#set').onclick = () => {
+  openM(`<button class="cl" data-x>✕</button><h3>⚙️ Tài khoản</h3>
+    <p>👤 ${G.username}</p>
+    <p>Lv ${lvl(G.xp)} · ${G.c.toLocaleString('vi-VN')} xu · Đã thu hoạch ${G.harv || 0}</p>
+    <p style="font-size:12px;opacity:.7">🏅 Thành tựu: ${Object.keys(G.ach).length}/${ACH.length} · 📋 Nhiệm vụ hằng ngày: ${G.mis ? G.mis.list.length : 3}</p>
+    <p style="font-size:12px;opacity:.7">📦 Nông sản trong kho: ${Object.values(G.inv || {}).reduce((s, v) => s + v, 0)} · 🧪 Phân bón: ${G.fert}</p>
+    <button class="btn g" id="lo" style="width:100%;margin-top:8px">Đăng xuất</button>
+    <button class="btn g" id="rst" style="width:100%;margin-top:8px">🔄 Tải lại</button>`);
+  $('#lo').onclick = () => signOut(auth);
+  $('#rst').onclick = () => location.reload();
+};
+
+/* ---------- Hướng dẫn ---------- */
+const TUT = [
+  ['🌻', 'Chào mừng đến Hoa Viên Online!', 'Bạn có 5 hạt cà rốt và 50 xu để bắt đầu.'],
+  ['🌱', 'Gieo & chăm sóc', 'Chọn hạt ở dưới, chạm ô đất để gieo. Chạm cây đang lớn để tưới, chạm lần nữa nếu có phân bón, chạm cây chín để thu hoạch.'],
+  ['📦', 'Bán nông sản', 'Thu hoạch xong nông sản vào Kho 📦 — mở Kho để bán lấy xu.'],
+  ['👥', 'Bạn bè & Chat', 'Dùng 👥 để kết bạn bằng tên tài khoản. Có chat toàn cục 💬 và tặng quà nhau.'],
+  ['🏆', 'Mục tiêu', 'Hoàn thành nhiệm vụ hằng ngày, mở khóa cây hiếm, leo bảng xếp hạng!'],
+];
+function tut(i) {
+  const o = $('#tu');
+  if (i >= TUT.length) { o.hidden = true; if (G && G.tut < 2) { G.tut = 2; queueSave(); } return; }
+  const t = TUT[i]; o.hidden = false;
+  o.innerHTML = `<div class="box tc"><div class="big">${t[0]}</div><h3>${t[1]}</h3><p>${t[2]}</p>
+    <div class="row"><button class="btn g" id="sk">Bỏ qua</button><button class="btn" id="nx">${i === TUT.length - 1 ? 'Bắt đầu!' : 'Tiếp'}</button></div></div>`;
+  $('#nx').onclick = () => tut(i + 1);
+  $('#sk').onclick = () => tut(99);
+}
+
+/* ---------- Đăng nhập / Đăng ký ---------- */
+function authScreen(mode) {
+  const w = $('#auth'); w.hidden = false;
+  w.innerHTML = `<div class="box tc"><h1>🌻 Hoa Viên Online</h1>
+    <div class="tabs"><button class="btn ${mode === 'in' ? '' : 'g'}" id="ti">Đăng nhập</button><button class="btn ${mode === 'up' ? '' : 'g'}" id="tu2">Tạo tài khoản</button></div>
+    <input id="un" maxlength="15" placeholder="Tên tài khoản (3–15 ký tự)">
+    <input id="pw" type="password" placeholder="Mật khẩu (≥ 6 ký tự)">
+    <div class="err" id="ae"></div>
+    <button class="btn" id="go" style="width:100%">${mode === 'up' ? 'Tạo tài khoản' : 'Đăng nhập'}</button>
+    <p class="fine">Tài khoản dùng được trên mọi thiết bị. Dữ liệu lưu trên Firebase.</p></div>`;
+  $('#ti').onclick = () => authScreen('in');
+  $('#tu2').onclick = () => authScreen('up');
+  $('#go').onclick = async () => {
+    const e = $('#ae'); e.textContent = '';
+    const n = $('#un').value.trim(), p = $('#pw').value;
+    if (!UOK(n)) return e.textContent = 'Tên 3–15 ký tự: chữ, số, dấu _.';
+    if (p.length < 6) return e.textContent = 'Mật khẩu tối thiểu 6 ký tự.';
+    $('#go').textContent = 'Đang xử lý…';
+    try {
+      if (mode === 'up') {
+        const cred = await createUserWithEmailAndPassword(auth, emailOf(n), p);
+        await setDoc(doc(db, 'users', cred.user.uid), { ...newGarden(), username: n });
+      } else await signInWithEmailAndPassword(auth, emailOf(n), p);
+    } catch (err) {
+      $('#go').textContent = mode === 'up' ? 'Tạo tài khoản' : 'Đăng nhập';
+      const m = { 'auth/email-already-in-use': 'Tên tài khoản đã tồn tại.', 'auth/invalid-credential': 'Sai tên tài khoản hoặc mật khẩu.', 'auth/wrong-password': 'Sai mật khẩu.', 'auth/user-not-found': 'Không tìm thấy tài khoản này.', 'auth/network-request-failed': 'Không có mạng.' }[err.code];
+      e.textContent = m || ('Lỗi: ' + err.code);
+    }
+  };
+}
+
+/* ---------- Loading ---------- */
+const TIPS = ['Chạm ô đất trống để gieo hạt', 'Tưới nước giúp cây chín nhanh hơn 25%', 'Kết bạn để xem vườn nhau trực tiếp', 'Bảng xếp hạng chung cho mọi người', 'Mở Kho để bán nông sản lấy xu', 'Nhiệm vụ hằng ngày làm mới mỗi ngày'];
+let p = 0;
+const iv = setInterval(() => {
+  p += 3 + Math.random() * 6; $('#lb').style.width = Math.min(p, 100) + '%';
+  $('#tip').textContent = TIPS[Math.min(TIPS.length - 1, p / 18 | 0)];
+  if (p >= 100) { clearInterval(iv); $('#load').classList.add('off'); }
+}, 110);
+
+/* ---------- Khởi động ---------- */
+let unsubReq = null, unsubAcc = null, unsubInbox = null;
+onAuthStateChanged(auth, async user => {
+  [unsubMe, unsubReq, unsubAcc, unsubInbox].forEach(u => u && u());
+  Object.values(unsubFriends).forEach(u => u()); unsubFriends = {}; friendsDocs = {};
+  if (!user) { me = null; G = null; $('#game').hidden = true; authScreen('in'); return; }
+  me = user; $('#auth').hidden = true; $('#game').hidden = false;
+  const ref = doc(db, 'users', user.uid);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) { await setDoc(ref, { ...newGarden(), username: user.email.split('@')[0] }); }
+  unsubMe = onSnapshot(ref, s => {
+    G = s.data();
+    if (!G.inv) G.inv = {}; if (G.fert == null) G.fert = 0; if (!G.mis) G.mis = null;
+    if (!G.ach) G.ach = {}; if (!G.items) G.items = { can: 0 };
+    G.totals = { harv: 0, earn: 0, plant: 0, sold: 0, water: 0, ...(G.totals || {}) };
+    while (G.pl.length < G.n) G.pl.push(null);
+    ensureMis(); draw(); updateSky();
+    const l = lvl(G.xp);
+    if (lastLv && l > lastLv) { sfx('levelup'); toast('🎉 Lên Level ' + l + '!'); const bonus = l * 50; addCoins(bonus); queueSave(); }
+    lastLv = l;
+    if (G.tut === 0) { tut(0); updateDoc(ref, { tut: 1 }); }
+    music(); ico();
+  });
+  unsubReq = watchRequests();
+  unsubAcc = watchAccepted();
+  unsubInbox = watchInbox();
+  setInterval(updateSky, 60000);
+  updateSky();
+});
+
+/* ---------- Công trình tương tác ---------- */
+document.querySelectorAll('.bld').forEach(b => {
+  b.onclick = () => {
+    const k = b.dataset.b;
+    if (k === 'shop') openShop();
+    else if (k === 'wh') openWarehouse();
+    else if (k === 'mis') openMissions();
+    else if (k === 'fr') openFriends();
+  };
+});
+
+window.addEventListener('beforeunload', () => clearTimeout(saveTimer));
