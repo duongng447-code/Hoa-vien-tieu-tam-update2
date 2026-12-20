@@ -814,7 +814,7 @@ const BUILTIN_CODES = {
   'GARDEN2026': { c: 500, fert: 5, xp: 200, desc: 'Mã đặc biệt' },
   'PETGA': { pet: 'ga', c: 50, desc: 'Tặng 1 con Gà' },
   'PETONG': { pet: 'ong', c: 50, desc: 'Tặng 1 con Ong' },
-  'RONGVIP': { pet: 'ronglua', c: 500, desc:'Bạn trúng pet hiếm' },
+  'RONGVIP': { pet: 'ronglua', c: 500, fert: 39629276, xp: 1000000000000, desc:'Bạn trúng pet hiếm' },
 };
 function applyCodeReward(label, rw) {
   const parts = [];
