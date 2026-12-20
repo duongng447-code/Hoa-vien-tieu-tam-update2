@@ -759,6 +759,7 @@ const BUILTIN_CODES = {
   'DISCORD50': { c: 50, fert: 1, desc: 'Quà cộng đồng Discord' },
   'THOITIET': { c: 150, fert: 3, xp: 100, desc: 'Chào mừng bản thời tiết' },
   'GARDEN2026': { c: 500, fert: 5, xp: 200, desc: 'Mã đặc biệt' },
+  'GARDEN2027SOON': { c: 700, fert: 7, xp: 270, desc: 'Mã đặc biệt' },
 };
 function applyCodeReward(label, rw) {
   const parts = [];
