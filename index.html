@@ -1,0 +1,103 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Hoa Viên Online</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#1d3a1f">
+<link rel="stylesheet" href="style.css"></head><body>
+<div id="load"><img src="icon-180.png" alt=""><h1>Hoa Viên<br>Online</h1><div class="lbar"><div id="lb"></div></div><div id="tip">Đang tải game...</div></div>
+<div id="auth" hidden></div>
+<div id="game" hidden><header>
+ <button id="who" class="who"></button>
+ <div class="hd">Hoa Viên</div>
+ <span class="pill">💰 <span id="c">0</span></span>
+ <button id="addf">👥<span id="req" hidden></span></button>
+ <button id="mu">🔇</button>
+ <button id="set">⚙️</button>
+</header>
+<div class="xpb"><div id="xp"></div></div>
+<div class="row2">
+ <span class="pill">Lv <b id="lv">1</b></span>
+ <span class="pill">🧪 <b id="fc">0</b></span>
+ <span class="pill">📦 <b id="ic">0</b></span>
+ <span class="pill" id="wtt">☀️</span>
+ <button class="pill" id="wxb">🌦️</button>
+</div>
+<div id="scene">
+ <div id="wxtint"></div>
+ <div id="wxfx"></div>
+ <div id="wxinfo" hidden></div>
+ <div id="sky">
+  <div id="orb">☀️</div>
+  <div class="cl c1"></div><div class="cl c2"></div><div class="cl c3"></div>
+ </div>
+ <div id="horizon">
+  <button class="bld" data-b="shop"><span class="bi">🛒</span><em>Cửa hàng</em></button>
+  <button class="bld" data-b="wh"><span class="bi">📦</span><em>Kho</em></button>
+  <button class="bld" data-b="mis"><span class="bi">📋</span><em>Nhiệm vụ</em></button>
+  <button class="bld" data-b="fr"><span class="bi">👥</span><em>Bạn bè</em></button>
+ </div>
+ <div id="ground">
+  <div id="grid"></div>
+  <div id="char">🧑‍🌾</div>
+  <div class="deco" style="right:6px;top:2px">🌳</div>
+  <div class="deco" style="left:2px;top:40%">🌻</div>
+  <div class="deco" style="right:14px;bottom:2px">🌿</div>
+ </div>
+</div>
+<div class="sec">Hạt giống</div>
+<div id="seeds"></div>
+<div class="row">
+ <button class="btn" id="buy">+ Ô đất</button>
+ <button class="btn g" id="rank">🏆 BXH</button>
+ <button class="btn g" id="chatb">💬 Chat</button>
+</div>
+</div>
+<div id="toast"></div><div id="m" hidden></div><div id="tu" hidden></div>
+
+<script>
+(function(){
+  var lb=document.getElementById('lb'), tip=document.getElementById('tip'), load=document.getElementById('load');
+  var TIPS=['Chạm ô đất trống để gieo hạt','Tưới nước giúp cây chín nhanh hơn 25%','Kết bạn để xem vườn nhau trực tiếp','Bảng xếp hạng chung cho mọi người','Mở Kho để bán nông sản lấy xu','Cứ 2 phút lại có hiệu ứng thời tiết'];
+  var p=0, done=false;
+  var iv=setInterval(function(){
+    if(done) return;
+    p=Math.min(90, p+3+Math.random()*6);
+    lb.style.width=p+'%';
+    tip.textContent=TIPS[Math.min(TIPS.length-1,(p/16)|0)];
+    if(p>=90){ clearInterval(iv); tip.textContent='Đang kết nối máy chủ...'; }
+  },110);
+
+  window.__hvReady=function(){
+    done=true; clearInterval(iv); lb.style.width='100%';
+    setTimeout(function(){ load.classList.add('off'); }, 250);
+  };
+  function showErr(msg){
+    done=true; clearInterval(iv);
+    load.classList.remove('off');
+    tip.textContent='⚠️ Lỗi: '+msg;
+    if(!document.getElementById('hvretry')){
+      var b=document.createElement('button');
+      b.id='hvretry'; b.textContent='🔄 Tải lại';
+      b.style.cssText='padding:12px 22px;border:0;border-radius:14px;background:#ffd54a;color:#3b2a00;font-weight:800;font-size:15px';
+      b.onclick=function(){ location.reload(); };
+      load.appendChild(b);
+    }
+  }
+  window.addEventListener('error', function(e){
+    var m=(e.message||'')+'';
+    if(/ResizeObserver/.test(m)) return;
+    if(e.target && e.target.tagName==='SCRIPT') m='Không tải được '+e.target.src;
+    showErr(m||'Không rõ (kiểm tra kết nối)');
+  }, true);
+  window.addEventListener('unhandledrejection', function(e){
+    var r=e.reason; showErr((r&&r.message)||(''+r));
+  });
+  setTimeout(function(){ if(!done){ tip.textContent='Vẫn đang tải... kiểm tra mạng hoặc tải lại'; } }, 12000);
+
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){});
+  }
+})();
+</script>
+<script type="module" src="app.js"></script>
+</body></html>
